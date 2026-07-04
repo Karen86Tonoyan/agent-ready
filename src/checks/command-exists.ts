@@ -20,15 +20,18 @@ export interface CommandExistsCheck {
   require_all?: boolean;
 }
 
-function checkCommandExists(command: string): boolean {
-  const result = execSafe('which', [command]);
-  if (result.success) {
-    return true;
-  }
+// Export for testing
+export const internal = {
+  checkCommandExists: (command: string): boolean => {
+    const result = execSafe('which', [command]);
+    if (result.success) {
+      return true;
+    }
 
-  const whereResult = execSafe('where', [command]);
-  return whereResult.success;
-}
+    const whereResult = execSafe('where', [command]);
+    return whereResult.success;
+  }
+};
 
 export async function executeCommandExists(
   check: CommandExistsCheck,
@@ -38,7 +41,7 @@ export async function executeCommandExists(
   const missingCommands: string[] = [];
 
   for (const command of check.commands) {
-    if (checkCommandExists(command)) {
+    if (internal.checkCommandExists(command)) {
       foundCommands.push(command);
     } else {
       missingCommands.push(command);
