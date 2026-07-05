@@ -146,3 +146,10 @@ export function safePath(relativePath: string, rootPath: string): string | null 
 
   return resolved;
 }
+
+export const internal = {
+  readFile,
+  fileExists,
+  directoryExists,
+  findFiles,
+};
