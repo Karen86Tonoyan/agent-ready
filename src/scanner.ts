@@ -35,7 +35,7 @@ export async function scan(options: ScanOptions): Promise<ScanResult> {
   const profile = await loadProfile(options.profile);
 
   // Build scan context
-  const context = await buildScanContext(options.path);
+  const context = await internal.buildScanContext(options.path);
 
   // Filter checks by level if specified
   let checksToRun = profile.checks;
@@ -59,7 +59,7 @@ export async function scan(options: ScanOptions): Promise<ScanResult> {
   }
 
   // Execute all checks
-  const results = await executeChecks(checksToRun, context);
+  const results = await internal.executeChecks(checksToRun, context);
 
   // Calculate summaries
   const levelSummaries = calculateLevelSummaries(results);
@@ -77,7 +77,7 @@ export async function scan(options: ScanOptions): Promise<ScanResult> {
   // Scan monorepo apps if applicable
   let apps: MonorepoApp[] | undefined;
   if (context.is_monorepo && context.monorepo_apps.length > 0) {
-    apps = await scanMonorepoApps(context.monorepo_apps, options, checksToRun);
+    apps = await internal.scanMonorepoApps(context.monorepo_apps, options, checksToRun);
   }
 
   return {
@@ -209,10 +209,10 @@ async function scanMonorepoApps(
     const fullPath = path.join(options.path, appPath);
 
     try {
-      const context = await buildScanContext(fullPath);
+      const context = await internal.buildScanContext(fullPath);
 
       // Run checks scoped to app
-      const results = await executeChecks(checks, context);
+      const results = await internal.executeChecks(checks, context);
       const levelSummaries = calculateLevelSummaries(results);
       const achievedLevel = determineAchievedLevel(levelSummaries);
       const score = calculateOverallScore(results);
@@ -263,3 +263,12 @@ function filterChecksByProjectType(checks: CheckConfig[], context: ScanContext):
     return isApplicableToProjectType(check.applicableTo, projectType);
   });
 }
+
+/**
+ * Internal functions for testing/mocking
+ */
+export const internal = {
+  buildScanContext,
+  executeChecks,
+  scanMonorepoApps,
+};
