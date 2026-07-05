@@ -81,8 +81,15 @@ export async function executeLogFrameworkDetect(
     // Limit search to avoid scanning too many files
     const filesToCheck = files.slice(0, 100);
 
-    for (const filePath of filesToCheck) {
-      const content = await readFileCached(filePath, context.file_cache);
+    // Read all files in parallel
+    const fileContents = await Promise.all(
+      filesToCheck.map(async (filePath) => ({
+        filePath,
+        content: await readFileCached(filePath, context.file_cache),
+      }))
+    );
+
+    for (const { filePath, content } of fileContents) {
       if (!content) continue;
 
       for (const framework of check.frameworks) {
