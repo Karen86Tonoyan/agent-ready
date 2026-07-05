@@ -139,8 +139,9 @@ export function safePath(relativePath: string, rootPath: string): string | null 
   // Use path.relative for robust containment check
   const relative = path.relative(normalizedRoot, resolved);
 
-  // Path escapes root if relative path starts with '..' or is absolute
-  if (relative.startsWith('..') || path.isAbsolute(relative)) {
+  // Path escapes root if relative path starts with '..' or is absolute,
+  // or if the input relativePath was actually absolute
+  if (path.isAbsolute(relativePath) || relative.startsWith('..') || path.isAbsolute(relative)) {
     return null;
   }
 

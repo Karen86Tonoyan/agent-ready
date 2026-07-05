@@ -133,6 +133,11 @@ describe('fs utilities', () => {
       const result = safePath('/etc/passwd', '/home/user/project');
       assert.strictEqual(result, null);
     });
+
+    it('should reject absolute paths even if they are within root', () => {
+      const result = safePath('/etc/passwd', '/');
+      assert.strictEqual(result, null);
+    });
   });
 });
 
