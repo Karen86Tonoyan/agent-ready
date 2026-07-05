@@ -6,7 +6,7 @@
 
 import * as path from 'node:path';
 import type { ScanContext, PackageJson } from '../types.js';
-import { readFile, fileExists, directoryExists, findFiles } from '../utils/fs.js';
+import { internal as fs } from '../utils/fs.js';
 import { getCommitSha, getRepoName } from '../utils/git.js';
 import { detectProjectType } from './project-type.js';
 
@@ -18,10 +18,10 @@ export async function buildScanContext(rootPath: string): Promise<ScanContext> {
   const commitSha = getCommitSha(rootPath);
 
   // Load package.json if it exists
-  const packageJson = await loadPackageJson(rootPath);
+  const packageJson = await internal.loadPackageJson(rootPath);
 
   // Detect monorepo
-  const { isMonorepo, apps } = await detectMonorepo(rootPath, packageJson);
+  const { isMonorepo, apps } = await internal.detectMonorepo(rootPath, packageJson);
 
   // Detect project type for intelligent check filtering
   const projectType = await detectProjectType(rootPath, packageJson);
@@ -44,7 +44,7 @@ export async function buildScanContext(rootPath: string): Promise<ScanContext> {
  */
 async function loadPackageJson(rootPath: string): Promise<PackageJson | undefined> {
   const packageJsonPath = path.join(rootPath, 'package.json');
-  const content = await readFile(packageJsonPath);
+  const content = await fs.readFile(packageJsonPath);
 
   if (!content) return undefined;
 
@@ -71,7 +71,7 @@ async function detectMonorepo(
       : packageJson.workspaces.packages || [];
 
     for (const pattern of workspaces) {
-      const matches = await findFiles(pattern, rootPath);
+      const matches = await fs.findFiles(pattern, rootPath);
       // Get directory names from matched package.json files
       for (const match of matches) {
         const dir = path.dirname(match);
@@ -91,13 +91,13 @@ async function detectMonorepo(
   const monorepoMarkers = ['lerna.json', 'pnpm-workspace.yaml', 'rush.json', 'nx.json'];
 
   for (const marker of monorepoMarkers) {
-    if (await fileExists(path.join(rootPath, marker))) {
+    if (await fs.fileExists(path.join(rootPath, marker))) {
       // Try to find apps/packages directories
       const commonDirs = ['apps', 'packages', 'libs', 'services'];
       for (const dir of commonDirs) {
         const dirPath = path.join(rootPath, dir);
-        if (await directoryExists(dirPath)) {
-          const subDirs = await findFiles(`${dir}/*/package.json`, rootPath);
+        if (await fs.directoryExists(dirPath)) {
+          const subDirs = await fs.findFiles(`${dir}/*/package.json`, rootPath);
           for (const subDir of subDirs) {
             const relDir = path.relative(rootPath, path.dirname(subDir));
             apps.push(relDir);
@@ -111,7 +111,7 @@ async function detectMonorepo(
   // Check for apps/ or packages/ directories even without markers
   const commonDirs = ['apps', 'packages'];
   for (const dir of commonDirs) {
-    const subPackages = await findFiles(`${dir}/*/package.json`, rootPath);
+    const subPackages = await fs.findFiles(`${dir}/*/package.json`, rootPath);
     if (subPackages.length >= 2) {
       for (const subPackage of subPackages) {
         const relDir = path.relative(rootPath, path.dirname(subPackage));
@@ -123,3 +123,8 @@ async function detectMonorepo(
 
   return { isMonorepo: false, apps: [] };
 }
+
+export const internal = {
+  loadPackageJson,
+  detectMonorepo,
+};
