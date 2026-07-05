@@ -7,6 +7,7 @@
 
 import type { DependencyDetectCheck, CheckResult, ScanContext } from '../types.js';
 import { fileExists, readFileCached, relativePath } from '../utils/fs.js';
+import { escapeRegex } from '../utils/regex.js';
 import * as path from 'node:path';
 
 export async function executeDependencyDetect(
@@ -148,9 +149,3 @@ export async function executeDependencyDetect(
   };
 }
 
-/**
- * Escape special regex characters in a string
- */
-function escapeRegex(str: string): string {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}

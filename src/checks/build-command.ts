@@ -6,15 +6,9 @@
 
 import type { BuildCommandDetectCheck, CheckResult, ScanContext } from '../types.js';
 import { readFileCached, safePath } from '../utils/fs.js';
+import { escapeRegex } from '../utils/regex.js';
 
 const DEFAULT_FILES = ['package.json', 'Makefile', 'pyproject.toml', 'Cargo.toml', 'go.mod'];
-
-/**
- * Escape special regex characters in a string
- */
-function escapeRegex(str: string): string {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
 
 export async function executeBuildCommandDetect(
   check: BuildCommandDetectCheck,
