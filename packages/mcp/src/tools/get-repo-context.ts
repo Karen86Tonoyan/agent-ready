@@ -51,20 +51,14 @@ export async function getRepoContext(input: GetRepoContextInput): Promise<string
   const { path: repoPath } = input;
   const absPath = path.resolve(repoPath);
 
-  // Detect tech stack
-  const techStack = detectTechStack(absPath);
-
-  // Find key files
-  const keyFiles = findKeyFiles(absPath);
-
-  // Find agent config files
-  const agentConfigFiles = findAgentConfigFiles(absPath);
-
-  // Analyze structure
-  const structure = analyzeStructure(absPath);
-
-  // Count files (excluding node_modules, .git, etc.)
-  const fileCount = await countFiles(absPath);
+  // Run independent context gathering tasks in parallel
+  const [techStack, keyFiles, agentConfigFiles, structure, fileCount] = await Promise.all([
+    detectTechStack(absPath),
+    findKeyFiles(absPath),
+    findAgentConfigFiles(absPath),
+    analyzeStructure(absPath),
+    countFiles(absPath),
+  ]);
 
   const context: RepoContext = {
     root_path: absPath,
@@ -78,11 +72,20 @@ export async function getRepoContext(input: GetRepoContextInput): Promise<string
   return JSON.stringify(context, null, 2);
 }
 
-function detectTechStack(repoPath: string): RepoContext['tech_stack'] {
+async function exists(filePath: string): Promise<boolean> {
+  try {
+    await fs.promises.access(filePath, fs.constants.F_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function detectTechStack(repoPath: string): Promise<RepoContext['tech_stack']> {
   // Check for Node.js
-  if (fs.existsSync(path.join(repoPath, 'package.json'))) {
+  if (await exists(path.join(repoPath, 'package.json'))) {
     try {
-      const pkg = JSON.parse(fs.readFileSync(path.join(repoPath, 'package.json'), 'utf-8'));
+      const pkg = JSON.parse(await fs.promises.readFile(path.join(repoPath, 'package.json'), 'utf-8'));
       let framework: string | undefined;
 
       // Detect framework from dependencies
@@ -96,9 +99,9 @@ function detectTechStack(repoPath: string): RepoContext['tech_stack'] {
 
       // Detect package manager
       let packageManager: string | undefined;
-      if (fs.existsSync(path.join(repoPath, 'pnpm-lock.yaml'))) packageManager = 'pnpm';
-      else if (fs.existsSync(path.join(repoPath, 'yarn.lock'))) packageManager = 'yarn';
-      else if (fs.existsSync(path.join(repoPath, 'package-lock.json'))) packageManager = 'npm';
+      if (await exists(path.join(repoPath, 'pnpm-lock.yaml'))) packageManager = 'pnpm';
+      else if (await exists(path.join(repoPath, 'yarn.lock'))) packageManager = 'yarn';
+      else if (await exists(path.join(repoPath, 'package-lock.json'))) packageManager = 'npm';
 
       return {
         language: deps.typescript || deps['@types/node'] ? 'typescript' : 'javascript',
@@ -112,42 +115,42 @@ function detectTechStack(repoPath: string): RepoContext['tech_stack'] {
 
   // Check for Python
   if (
-    fs.existsSync(path.join(repoPath, 'pyproject.toml')) ||
-    fs.existsSync(path.join(repoPath, 'setup.py')) ||
-    fs.existsSync(path.join(repoPath, 'requirements.txt'))
+    (await exists(path.join(repoPath, 'pyproject.toml'))) ||
+    (await exists(path.join(repoPath, 'setup.py'))) ||
+    (await exists(path.join(repoPath, 'requirements.txt')))
   ) {
     return { language: 'python' };
   }
 
   // Check for Go
-  if (fs.existsSync(path.join(repoPath, 'go.mod'))) {
+  if (await exists(path.join(repoPath, 'go.mod'))) {
     return { language: 'go' };
   }
 
   // Check for Rust
-  if (fs.existsSync(path.join(repoPath, 'Cargo.toml'))) {
+  if (await exists(path.join(repoPath, 'Cargo.toml'))) {
     return { language: 'rust' };
   }
 
   return { language: 'unknown' };
 }
 
-function findKeyFiles(repoPath: string): RepoContext['key_files'] {
+async function findKeyFiles(repoPath: string): Promise<RepoContext['key_files']> {
   const keyFiles: RepoContext['key_files'] = {};
 
   // README
   const readmeVariants = ['README.md', 'Readme.md', 'readme.md', 'README.rst'];
   for (const variant of readmeVariants) {
-    if (fs.existsSync(path.join(repoPath, variant))) {
+    if (await exists(path.join(repoPath, variant))) {
       keyFiles.readme = variant;
       break;
     }
   }
 
   // AGENTS.md
-  if (fs.existsSync(path.join(repoPath, 'AGENTS.md'))) {
+  if (await exists(path.join(repoPath, 'AGENTS.md'))) {
     keyFiles.agents_md = 'AGENTS.md';
-  } else if (fs.existsSync(path.join(repoPath, 'CLAUDE.md'))) {
+  } else if (await exists(path.join(repoPath, 'CLAUDE.md'))) {
     keyFiles.agents_md = 'CLAUDE.md';
   }
 
@@ -161,7 +164,7 @@ function findKeyFiles(repoPath: string): RepoContext['key_files'] {
     'build.gradle',
   ];
   for (const manifest of manifests) {
-    if (fs.existsSync(path.join(repoPath, manifest))) {
+    if (await exists(path.join(repoPath, manifest))) {
       keyFiles.package_manifest = manifest;
       break;
     }
@@ -177,7 +180,7 @@ function findKeyFiles(repoPath: string): RepoContext['key_files'] {
     'go.sum',
   ];
   for (const lockFile of lockFiles) {
-    if (fs.existsSync(path.join(repoPath, lockFile))) {
+    if (await exists(path.join(repoPath, lockFile))) {
       keyFiles.lock_file = lockFile;
       break;
     }
@@ -186,66 +189,76 @@ function findKeyFiles(repoPath: string): RepoContext['key_files'] {
   return keyFiles;
 }
 
-function findAgentConfigFiles(repoPath: string): RepoContext['agent_config_files'] {
+async function findAgentConfigFiles(repoPath: string): Promise<RepoContext['agent_config_files']> {
   const agentFiles: RepoContext['agent_config_files'] = {};
 
   // AGENTS.md or CLAUDE.md
-  if (fs.existsSync(path.join(repoPath, 'AGENTS.md'))) {
+  if (await exists(path.join(repoPath, 'AGENTS.md'))) {
     agentFiles.agents_md = 'AGENTS.md';
-  } else if (fs.existsSync(path.join(repoPath, 'CLAUDE.md'))) {
+  } else if (await exists(path.join(repoPath, 'CLAUDE.md'))) {
     agentFiles.agents_md = 'CLAUDE.md';
   }
 
   // Claude settings
-  if (fs.existsSync(path.join(repoPath, '.claude/settings.json'))) {
+  if (await exists(path.join(repoPath, '.claude/settings.json'))) {
     agentFiles.claude_settings = '.claude/settings.json';
-  } else if (fs.existsSync(path.join(repoPath, '.claude/settings.local.json'))) {
+  } else if (await exists(path.join(repoPath, '.claude/settings.local.json'))) {
     agentFiles.claude_settings = '.claude/settings.local.json';
   }
 
   // Cursor rules
-  if (fs.existsSync(path.join(repoPath, '.cursorrules'))) {
+  if (await exists(path.join(repoPath, '.cursorrules'))) {
     agentFiles.cursorrules = '.cursorrules';
-  } else if (fs.existsSync(path.join(repoPath, '.cursor/rules'))) {
+  } else if (await exists(path.join(repoPath, '.cursor/rules'))) {
     agentFiles.cursorrules = '.cursor/rules';
   }
 
   // MCP config
-  if (fs.existsSync(path.join(repoPath, 'mcp.json'))) {
+  if (await exists(path.join(repoPath, 'mcp.json'))) {
     agentFiles.mcp_json = 'mcp.json';
-  } else if (fs.existsSync(path.join(repoPath, '.claude/mcp.json'))) {
+  } else if (await exists(path.join(repoPath, '.claude/mcp.json'))) {
     agentFiles.mcp_json = '.claude/mcp.json';
   }
 
   // Copilot instructions
-  if (fs.existsSync(path.join(repoPath, '.github/copilot-instructions.md'))) {
+  if (await exists(path.join(repoPath, '.github/copilot-instructions.md'))) {
     agentFiles.copilot_instructions = '.github/copilot-instructions.md';
   }
 
   return agentFiles;
 }
 
-function analyzeStructure(repoPath: string): RepoContext['structure'] {
-  return {
-    has_src: fs.existsSync(path.join(repoPath, 'src')),
-    has_tests:
-      fs.existsSync(path.join(repoPath, 'test')) ||
-      fs.existsSync(path.join(repoPath, 'tests')) ||
-      fs.existsSync(path.join(repoPath, '__tests__')),
-    has_docs: fs.existsSync(path.join(repoPath, 'docs')),
-    has_ci: fs.existsSync(path.join(repoPath, '.github/workflows')),
-    is_monorepo:
-      fs.existsSync(path.join(repoPath, 'packages')) ||
-      fs.existsSync(path.join(repoPath, 'apps')) ||
-      fs.existsSync(path.join(repoPath, 'lerna.json')) ||
-      (() => {
+async function analyzeStructure(repoPath: string): Promise<RepoContext['structure']> {
+  const [hasSrc, hasTests, hasDocs, hasCi, isMonorepo] = await Promise.all([
+    exists(path.join(repoPath, 'src')),
+    (async () =>
+      (await exists(path.join(repoPath, 'test'))) ||
+      (await exists(path.join(repoPath, 'tests'))) ||
+      (await exists(path.join(repoPath, '__tests__'))))(),
+    exists(path.join(repoPath, 'docs')),
+    exists(path.join(repoPath, '.github/workflows')),
+    (async () =>
+      (await exists(path.join(repoPath, 'packages'))) ||
+      (await exists(path.join(repoPath, 'apps'))) ||
+      (await exists(path.join(repoPath, 'lerna.json'))) ||
+      (await (async () => {
         try {
-          const pkg = JSON.parse(fs.readFileSync(path.join(repoPath, 'package.json'), 'utf-8'));
+          const pkg = JSON.parse(
+            await fs.promises.readFile(path.join(repoPath, 'package.json'), 'utf-8')
+          );
           return !!pkg.workspaces;
         } catch {
           return false;
         }
-      })(),
+      })()))(),
+  ]);
+
+  return {
+    has_src: hasSrc,
+    has_tests: hasTests,
+    has_docs: hasDocs,
+    has_ci: hasCi,
+    is_monorepo: isMonorepo,
   };
 }
 
