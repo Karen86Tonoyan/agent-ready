@@ -169,6 +169,13 @@ function calculatePriority(check: CheckConfig): ActionPriority {
 }
 
 /**
+ * Internal functions exported for testing
+ */
+export const internal = {
+  calculatePriority,
+};
+
+/**
  * Get template file name for a check if applicable
  */
 function getTemplateForCheck(check: CheckConfig): string | undefined {
