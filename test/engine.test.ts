@@ -10,15 +10,22 @@ import {
   determineAchievedLevel,
   calculateProgressToNext,
   calculateOverallScore,
+  calculatePillarSummaries,
 } from '../src/engine/level-gate.js';
-import type { CheckResult, Level } from '../src/types.js';
+import type { CheckResult, Level, Pillar } from '../src/types.js';
 
 // Helper to create check results
-function makeResult(id: string, level: Level, passed: boolean, required: boolean): CheckResult {
+function makeResult(
+  id: string,
+  level: Level,
+  passed: boolean,
+  required: boolean,
+  pillar: Pillar = 'docs'
+): CheckResult {
   return {
     check_id: id,
     check_name: id,
-    pillar: 'docs',
+    pillar,
     level,
     passed,
     required,
@@ -688,5 +695,113 @@ describe('Factory.ai 80% Rule (Current Level Gating)', () => {
 
     const level = determineAchievedLevel(summaries);
     assert.strictEqual(level, 'L1'); // L1 achieved with no previous level
+  });
+});
+
+describe('calculatePillarSummaries', () => {
+  it('should calculate correct summaries for multiple pillars', () => {
+    const results: CheckResult[] = [
+      makeResult('d1', 'L1', true, true, 'docs'),
+      makeResult('d2', 'L1', true, false, 'docs'),
+      makeResult('s1', 'L1', true, true, 'style'),
+      makeResult('s2', 'L1', false, false, 'style'),
+      makeResult('s3', 'L2', false, true, 'style'), // Style fails L2 required
+    ];
+
+    const summaries = calculatePillarSummaries(results);
+
+    // Docs pillar: 2/2 passed = 100%
+    assert.strictEqual(summaries.docs.checks_passed, 2);
+    assert.strictEqual(summaries.docs.checks_total, 2);
+    assert.strictEqual(summaries.docs.score, 100);
+    assert.strictEqual(summaries.docs.level_achieved, 'L5'); // Cascades to L5 because L2-L5 empty
+    assert.strictEqual(summaries.docs.name, 'Documentation');
+
+    // Style pillar: 1/3 passed = 33%
+    assert.strictEqual(summaries.style.checks_passed, 1);
+    assert.strictEqual(summaries.style.checks_total, 3);
+    assert.strictEqual(summaries.style.level_achieved, 'L1'); // L1 achieved, L2 fails required
+    assert.strictEqual(summaries.style.name, 'Style & Validation');
+  });
+
+  it('should block pillar level achievement when required check fails', () => {
+    const results: CheckResult[] = [
+      makeResult('d1', 'L1', false, true, 'docs'), // Required fails
+      makeResult('d2', 'L1', true, false, 'docs'),
+    ];
+
+    const summaries = calculatePillarSummaries(results);
+
+    assert.strictEqual(summaries.docs.score, 50);
+    assert.strictEqual(summaries.docs.level_achieved, null);
+    assert.deepStrictEqual(summaries.docs.failed_checks, ['d1']);
+  });
+
+  it('should use 80% previous-level gating for pillars', () => {
+    // Pillar-level gating (determinePillarLevel) requires 80% of PREVIOUS level to pass
+    const results: CheckResult[] = [
+      // L1: 3/5 passed = 60% (below 80% gate for L2)
+      makeResult('l1-1', 'L1', true, true, 'docs'),
+      makeResult('l1-2', 'L1', true, false, 'docs'),
+      makeResult('l1-3', 'L1', true, false, 'docs'),
+      makeResult('l1-4', 'L1', false, false, 'docs'),
+      makeResult('l1-5', 'L1', false, false, 'docs'),
+      // L2: all pass
+      makeResult('l2-1', 'L2', true, true, 'docs'),
+      // L3: exists and fails to stop cascade
+      makeResult('l3-1', 'L3', false, true, 'docs'),
+      // L4 & L5 also exist and fail to ensure we stop at L2
+      makeResult('l4-1', 'L4', false, true, 'docs'),
+      makeResult('l5-1', 'L5', false, true, 'docs'),
+    ];
+
+    const summaries = calculatePillarSummaries(results);
+
+    // L1 achieved (required passed)
+    // L2 NOT achieved (L1 only 60%)
+    assert.strictEqual(summaries.docs.level_achieved, 'L1');
+  });
+
+  it('should achieve L2 for pillar when L1 is exactly 80%', () => {
+    const results: CheckResult[] = [
+      // L1: 4/5 passed = 80% (meets gate for L2)
+      makeResult('l1-1', 'L1', true, true, 'docs'),
+      makeResult('l1-2', 'L1', true, false, 'docs'),
+      makeResult('l1-3', 'L1', true, false, 'docs'),
+      makeResult('l1-4', 'L1', true, false, 'docs'),
+      makeResult('l1-5', 'L1', false, false, 'docs'),
+      // L2: all pass
+      makeResult('l2-1', 'L2', true, true, 'docs'),
+      // L3: fails to stop cascade to L5
+      makeResult('l3-1', 'L3', false, true, 'docs'),
+    ];
+
+    const summaries = calculatePillarSummaries(results);
+
+    assert.strictEqual(summaries.docs.level_achieved, 'L2');
+  });
+
+  it('should achieve L5 for pillar when all checks pass', () => {
+    const results: CheckResult[] = [
+      makeResult('l1', 'L1', true, true, 'docs'),
+      makeResult('l2', 'L2', true, true, 'docs'),
+      makeResult('l3', 'L3', true, true, 'docs'),
+      makeResult('l4', 'L4', true, true, 'docs'),
+      makeResult('l5', 'L5', true, true, 'docs'),
+    ];
+
+    const summaries = calculatePillarSummaries(results);
+    assert.strictEqual(summaries.docs.level_achieved, 'L5');
+  });
+
+  it('should handle empty pillars correctly', () => {
+    const results: CheckResult[] = [];
+    const summaries = calculatePillarSummaries(results);
+
+    // Empty pillars should have 100% score and L5 achieved (by default logic in determinePillarLevel)
+    for (const pillar in summaries) {
+      assert.strictEqual(summaries[pillar as Pillar].score, 100);
+      assert.strictEqual(summaries[pillar as Pillar].level_achieved, 'L5');
+    }
   });
 });
