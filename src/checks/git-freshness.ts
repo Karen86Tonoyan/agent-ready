@@ -7,8 +7,8 @@
 
 import * as path from 'node:path';
 import type { CheckResult, ScanContext, Pillar, Level } from '../types.js';
-import { gitExec } from '../utils/exec.js';
-import { fileExists } from '../utils/fs.js';
+import { internal as execInternal } from '../utils/exec.js';
+import { internal as fsInternal } from '../utils/fs.js';
 
 /**
  * Git freshness check configuration
@@ -34,7 +34,7 @@ export interface GitFreshnessCheck {
  */
 function getLastModifiedDate(filePath: string, repoPath: string): Date | null {
   // Get the last commit date for the file
-  const result = gitExec(['log', '-1', '--format=%aI', '--', filePath], repoPath);
+  const result = execInternal.gitExec(['log', '-1', '--format=%aI', '--', filePath], repoPath);
 
   if (!result.success || !result.stdout) {
     return null;
@@ -68,7 +68,7 @@ export async function executeGitFreshness(
   const filePath = path.join(context.root_path, check.path);
 
   // First check if the file exists
-  const exists = await fileExists(filePath);
+  const exists = await fsInternal.fileExists(filePath);
   if (!exists) {
     return {
       check_id: check.id,

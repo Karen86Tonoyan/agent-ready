@@ -18,22 +18,35 @@ export function execSafe(
   args: string[],
   options?: ExecFileSyncOptions
 ): ExecResult {
-  try {
-    const stdout = execFileSync(command, args, {
-      ...options,
-      encoding: 'utf-8',
-      stdio: ['pipe', 'pipe', 'pipe'],
-    }) as string;
-    return { stdout: stdout.trim(), success: true };
-  } catch (err) {
-    logger.debug({ command, args, err }, 'Command execution failed');
-    return { stdout: '', success: false };
-  }
+  return internal.execSafe(command, args, options);
 }
 
 /**
  * Execute git command safely
  */
 export function gitExec(args: string[], repoPath: string): ExecResult {
-  return execSafe('git', args, { cwd: repoPath });
+  return internal.gitExec(args, repoPath);
 }
+
+/**
+ * Internal object for mocking in tests
+ */
+export const internal = {
+  execSafe: (command: string, args: string[], options?: ExecFileSyncOptions): ExecResult => {
+    try {
+      const stdout = execFileSync(command, args, {
+        ...options,
+        encoding: 'utf-8',
+        stdio: ['pipe', 'pipe', 'pipe'],
+      }) as string;
+      return { stdout: stdout.trim(), success: true };
+    } catch (err) {
+      logger.debug({ command, args, err }, 'Command execution failed');
+      return { stdout: '', success: false };
+    }
+  },
+
+  gitExec: (args: string[], repoPath: string): ExecResult => {
+    return internal.execSafe('git', args, { cwd: repoPath });
+  },
+};
