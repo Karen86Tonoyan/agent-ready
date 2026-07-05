@@ -43,7 +43,7 @@ export async function readFileCached(
     return cache.get(filePath)!;
   }
 
-  const content = await readFile(filePath);
+  const content = await internal.readFile(filePath);
   if (content !== null) {
     cache.set(filePath, content);
   }
@@ -81,7 +81,7 @@ export async function findFilesCached(
     return cache.get(cacheKey)!;
   }
 
-  const matches = await findFiles(pattern, rootPath);
+  const matches = await internal.findFiles(pattern, rootPath);
   cache.set(cacheKey, matches);
   return matches;
 }
@@ -146,3 +146,19 @@ export function safePath(relativePath: string, rootPath: string): string | null 
 
   return resolved;
 }
+
+/**
+ * Internal object for mocking in tests
+ */
+export const internal = {
+  fileExists,
+  readFile,
+  readFileCached,
+  findFiles,
+  findFilesCached,
+  directoryExists,
+  listDirectories,
+  writeFile,
+  relativePath,
+  safePath,
+};
