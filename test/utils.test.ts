@@ -9,7 +9,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { fileExists, readFileCached, findFiles, relativePath, safePath } from '../src/utils/fs.js';
-import { isUnsafeRegex, safeRegex, safeRegexTest } from '../src/utils/regex.js';
+import { isUnsafeRegex, safeRegex, safeRegexTest, escapeRegex } from '../src/utils/regex.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -137,6 +137,25 @@ describe('fs utilities', () => {
 });
 
 describe('regex utilities', () => {
+  describe('escapeRegex', () => {
+    it('should escape special characters', () => {
+      const input = '.*+?^${}()|[]\\';
+      const expected = '\\.\\*\\+\\?\\^\\$\\{\\}\\(\\)\\|\\[\\]\\\\';
+      assert.strictEqual(escapeRegex(input), expected);
+    });
+
+    it('should escape hyphen', () => {
+      const input = 'a-b';
+      const expected = 'a\\-b';
+      assert.strictEqual(escapeRegex(input), expected);
+    });
+
+    it('should not escape normal characters', () => {
+      const input = 'abcABC123';
+      assert.strictEqual(escapeRegex(input), input);
+    });
+  });
+
   describe('isUnsafeRegex', () => {
     it('should detect nested quantifiers', () => {
       assert.strictEqual(isUnsafeRegex('(a+)+'), true);
