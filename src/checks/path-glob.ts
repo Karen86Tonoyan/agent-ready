@@ -75,17 +75,20 @@ export async function executePathGlob(
   }
 
   // Check content of matched files
-  const matchingFiles: string[] = [];
-
-  for (const filePath of matches) {
-    const content = await readFileCached(filePath, context.file_cache);
-    if (content) {
-      const result = safeRegexTest(check.content_regex, content);
-      if (result.matched) {
-        matchingFiles.push(relativePath(filePath, context.root_path));
+  const results = await Promise.all(
+    matches.map(async (filePath) => {
+      const content = await readFileCached(filePath, context.file_cache);
+      if (content) {
+        const result = safeRegexTest(check.content_regex!, content);
+        if (result.matched) {
+          return relativePath(filePath, context.root_path);
+        }
       }
-    }
-  }
+      return null;
+    })
+  );
+
+  const matchingFiles = results.filter((file): file is string => file !== null);
 
   if (matchingFiles.length < minMatches) {
     return {
