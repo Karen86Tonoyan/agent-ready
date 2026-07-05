@@ -68,33 +68,44 @@ export async function executeGitHubActionPresent(
     };
   }
 
-  for (const workflowPath of workflowFiles) {
-    const content = await readFileCached(workflowPath, context.file_cache);
-    if (!content) continue;
+  const results = await Promise.all(
+    workflowFiles.map(async (workflowPath) => {
+      const content = await readFileCached(workflowPath, context.file_cache);
+      if (!content) return null;
 
-    try {
-      const workflow = yaml.load(content, { schema: yaml.JSON_SCHEMA }) as WorkflowConfig;
-      if (!workflow?.jobs) continue;
+      try {
+        const workflow = yaml.load(content, { schema: yaml.JSON_SCHEMA }) as WorkflowConfig;
+        if (!workflow?.jobs) return null;
 
-      for (const job of Object.values(workflow.jobs)) {
-        if (!job.steps) continue;
+        for (const job of Object.values(workflow.jobs)) {
+          if (!job.steps) continue;
 
-        for (const step of job.steps) {
-          if (!step.uses) continue;
+          for (const step of job.steps) {
+            if (!step.uses) continue;
 
-          const isMatch = actionPattern
-            ? actionPattern.test(step.uses)
-            : step.uses.startsWith(check.action.replace(/@.*$/, ''));
+            const isMatch = actionPattern
+              ? actionPattern.test(step.uses)
+              : step.uses.startsWith(check.action.replace(/@.*$/, ''));
 
-          if (isMatch) {
-            matchingWorkflows.push(relativePath(workflowPath, context.root_path));
-            foundActions.push(step.uses);
-            break;
+            if (isMatch) {
+              return {
+                workflowPath: relativePath(workflowPath, context.root_path),
+                foundAction: step.uses,
+              };
+            }
           }
         }
+      } catch {
+        // Skip unparseable workflows
       }
-    } catch {
-      // Skip unparseable workflows
+      return null;
+    })
+  );
+
+  for (const res of results) {
+    if (res) {
+      matchingWorkflows.push(res.workflowPath);
+      foundActions.push(res.foundAction);
     }
   }
 
