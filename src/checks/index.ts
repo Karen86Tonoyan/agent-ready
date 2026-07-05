@@ -46,10 +46,10 @@ export async function executeCheck(check: CheckConfig, context: ScanContext): Pr
       return executeDependencyDetect(check, context);
 
     case 'git_freshness':
-      return executeGitFreshness(check as any, context);
+      return executeGitFreshness(check, context);
 
     case 'command_exists':
-      return executeCommandExists(check as any, context);
+      return executeCommandExists(check, context);
 
     default: {
       // This should never happen due to TypeScript and YAML validation,
