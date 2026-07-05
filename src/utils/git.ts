@@ -3,22 +3,22 @@
  */
 
 import * as path from 'node:path';
-import { fileExists, readFile } from './fs.js';
-import { gitExec } from './exec.js';
+import { internal as fs } from './fs.js';
+import { internal as exec } from './exec.js';
 
 /**
  * Check if path is inside a git repository
  */
 export async function isGitRepo(repoPath: string): Promise<boolean> {
   const gitDir = path.join(repoPath, '.git');
-  return await fileExists(gitDir);
+  return await fs.fileExists(gitDir);
 }
 
 /**
  * Get current commit SHA
  */
 export function getCommitSha(repoPath: string): string {
-  const result = gitExec(['rev-parse', 'HEAD'], repoPath);
+  const result = exec.gitExec(['rev-parse', 'HEAD'], repoPath);
   return result.success ? result.stdout : 'unknown';
 }
 
@@ -34,7 +34,7 @@ export function getShortCommitSha(repoPath: string): string {
  * Get repository name from git remote or folder name
  */
 export function getRepoName(repoPath: string): string {
-  const result = gitExec(['remote', 'get-url', 'origin'], repoPath);
+  const result = exec.gitExec(['remote', 'get-url', 'origin'], repoPath);
 
   if (!result.success) {
     return path.basename(repoPath);
@@ -62,7 +62,7 @@ export function getRepoName(repoPath: string): string {
  * Get current branch name
  */
 export function getCurrentBranch(repoPath: string): string {
-  const result = gitExec(['branch', '--show-current'], repoPath);
+  const result = exec.gitExec(['branch', '--show-current'], repoPath);
   return result.success && result.stdout ? result.stdout : 'unknown';
 }
 
@@ -70,7 +70,7 @@ export function getCurrentBranch(repoPath: string): string {
  * Check if there are uncommitted changes
  */
 export function hasUncommittedChanges(repoPath: string): boolean {
-  const result = gitExec(['status', '--porcelain'], repoPath);
+  const result = exec.gitExec(['status', '--porcelain'], repoPath);
   return result.success && result.stdout.length > 0;
 }
 
@@ -79,7 +79,7 @@ export function hasUncommittedChanges(repoPath: string): boolean {
  */
 export async function getGitIgnorePatterns(repoPath: string): Promise<string[]> {
   const gitignorePath = path.join(repoPath, '.gitignore');
-  const content = await readFile(gitignorePath);
+  const content = await fs.readFile(gitignorePath);
 
   if (!content) return [];
 
@@ -88,3 +88,16 @@ export async function getGitIgnorePatterns(repoPath: string): Promise<string[]> 
     .map((line) => line.trim())
     .filter((line) => line && !line.startsWith('#'));
 }
+
+/**
+ * Internal object for mocking in tests
+ */
+export const internal = {
+  isGitRepo,
+  getCommitSha,
+  getShortCommitSha,
+  getRepoName,
+  getCurrentBranch,
+  hasUncommittedChanges,
+  getGitIgnorePatterns,
+};

@@ -37,3 +37,11 @@ export function execSafe(
 export function gitExec(args: string[], repoPath: string): ExecResult {
   return execSafe('git', args, { cwd: repoPath });
 }
+
+/**
+ * Internal object for mocking in tests
+ */
+export const internal = {
+  execSafe,
+  gitExec,
+};

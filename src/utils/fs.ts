@@ -146,3 +146,19 @@ export function safePath(relativePath: string, rootPath: string): string | null 
 
   return resolved;
 }
+
+/**
+ * Internal object for mocking in tests
+ */
+export const internal = {
+  fileExists,
+  readFile,
+  readFileCached,
+  findFiles,
+  findFilesCached,
+  directoryExists,
+  listDirectories,
+  writeFile,
+  relativePath,
+  safePath,
+};
