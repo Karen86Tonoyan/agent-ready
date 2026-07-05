@@ -263,3 +263,9 @@ function filterChecksByProjectType(checks: CheckConfig[], context: ScanContext):
     return isApplicableToProjectType(check.applicableTo, projectType);
   });
 }
+
+export const internal = {
+  generateActionItems,
+  calculatePriority,
+  getTemplateForCheck,
+};
