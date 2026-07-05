@@ -284,37 +284,34 @@ function detectLibrary(packageJson?: PackageJson): ProjectTypeInfo | null {
   const indicators: string[] = [];
 
   // Libraries typically have main, module, or exports fields
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const pkg = packageJson as any;
-
-  if (pkg.main) {
+  if (packageJson.main) {
     indicators.push('package.json has main field');
   }
 
-  if (pkg.module) {
+  if (packageJson.module) {
     indicators.push('package.json has module field');
   }
 
-  if (pkg.exports) {
+  if (packageJson.exports) {
     indicators.push('package.json has exports field');
   }
 
-  if (pkg.types || pkg.typings) {
+  if (packageJson.types || packageJson.typings) {
     indicators.push('package.json has types field');
   }
 
   // Check for publishConfig (strong library indicator)
-  if (pkg.publishConfig) {
+  if (packageJson.publishConfig) {
     indicators.push('package.json has publishConfig');
   }
 
   // Check for files field (usually for publishing)
-  if (pkg.files) {
+  if (packageJson.files) {
     indicators.push('package.json has files field');
   }
 
   // If we have library indicators but no bin, it's likely a library
-  if (indicators.length >= 2 && !pkg.bin) {
+  if (indicators.length >= 2 && !packageJson.bin) {
     return {
       type: 'library',
       confidence: 'medium',
@@ -322,7 +319,7 @@ function detectLibrary(packageJson?: PackageJson): ProjectTypeInfo | null {
     };
   }
 
-  if (indicators.length >= 1 && !pkg.bin) {
+  if (indicators.length >= 1 && !packageJson.bin) {
     return {
       type: 'library',
       confidence: 'low',
