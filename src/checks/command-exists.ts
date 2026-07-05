@@ -5,20 +5,8 @@
  * Used for VCS CLI tools detection (gh, git-lfs, etc.)
  */
 
-import type { CheckResult, ScanContext, Pillar, Level } from '../types.js';
+import type { CommandExistsCheck, CheckResult, ScanContext } from '../types.js';
 import { execSafe } from '../utils/exec.js';
-
-export interface CommandExistsCheck {
-  type: 'command_exists';
-  id: string;
-  name: string;
-  description: string;
-  pillar: Pillar;
-  level: Level;
-  required: boolean;
-  commands: string[];
-  require_all?: boolean;
-}
 
 function checkCommandExists(command: string): boolean {
   const result = execSafe('which', [command]);
