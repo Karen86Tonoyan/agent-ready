@@ -23,20 +23,22 @@ export async function executeBuildCommandDetect(
   const filesToCheck = check.files || DEFAULT_FILES;
   const foundCommands: Array<{ file: string; command: string }> = [];
 
-  for (const file of filesToCheck) {
-    // Validate path doesn't escape root directory
-    const filePath = safePath(file, context.root_path);
-    if (!filePath) continue;
+  await Promise.all(
+    filesToCheck.map(async (file) => {
+      // Validate path doesn't escape root directory
+      const filePath = safePath(file, context.root_path);
+      if (!filePath) return;
 
-    const content = await readFileCached(filePath, context.file_cache);
+      const content = await readFileCached(filePath, context.file_cache);
 
-    if (!content) continue;
+      if (!content) return;
 
-    const commands = detectCommandsInFile(file, content, check.commands);
-    for (const command of commands) {
-      foundCommands.push({ file, command });
-    }
-  }
+      const commands = detectCommandsInFile(file, content, check.commands);
+      for (const command of commands) {
+        foundCommands.push({ file, command });
+      }
+    })
+  );
 
   if (foundCommands.length > 0) {
     const matchedFiles = [...new Set(foundCommands.map((c) => c.file))];
