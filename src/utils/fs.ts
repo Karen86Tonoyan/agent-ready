@@ -11,26 +11,39 @@ import { logger } from './logger.js';
  * Check if a file exists
  */
 export async function fileExists(filePath: string): Promise<boolean> {
-  try {
-    await fs.promises.access(filePath, fs.constants.R_OK);
-    return true;
-  } catch (err) {
-    logger.debug({ path: filePath, err }, 'File does not exist or is not readable');
-    return false;
-  }
+  return internal.fileExists(filePath);
 }
 
 /**
  * Read file contents, returns null if file doesn't exist
  */
 export async function readFile(filePath: string): Promise<string | null> {
-  try {
-    return await fs.promises.readFile(filePath, 'utf-8');
-  } catch (err) {
-    logger.debug({ path: filePath, err }, 'Failed to read file');
-    return null;
-  }
+  return internal.readFile(filePath);
 }
+
+/**
+ * Internal object for mocking in tests
+ */
+export const internal = {
+  fileExists: async (filePath: string): Promise<boolean> => {
+    try {
+      await fs.promises.access(filePath, fs.constants.R_OK);
+      return true;
+    } catch (err) {
+      logger.debug({ path: filePath, err }, 'File does not exist or is not readable');
+      return false;
+    }
+  },
+
+  readFile: async (filePath: string): Promise<string | null> => {
+    try {
+      return await fs.promises.readFile(filePath, 'utf-8');
+    } catch (err) {
+      logger.debug({ path: filePath, err }, 'Failed to read file');
+      return null;
+    }
+  },
+};
 
 /**
  * Read file contents with caching
