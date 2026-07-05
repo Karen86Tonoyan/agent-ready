@@ -263,3 +263,14 @@ function filterChecksByProjectType(checks: CheckConfig[], context: ScanContext):
     return isApplicableToProjectType(check.applicableTo, projectType);
   });
 }
+
+/**
+ * Internal functions exported for testing
+ */
+export const internal = {
+  generateActionItems,
+  calculatePriority,
+  getTemplateForCheck,
+  scanMonorepoApps,
+  filterChecksByProjectType,
+};
