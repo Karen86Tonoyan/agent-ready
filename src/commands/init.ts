@@ -5,7 +5,7 @@
 import * as path from 'node:path';
 import chalk from 'chalk';
 import type { InitOptions, Level } from '../types.js';
-import { directoryExists, fileExists, writeFile, readFile } from '../utils/fs.js';
+import { directoryExists, fileExists, writeFile, internal as fsInternal } from '../utils/fs.js';
 import { loadDefaultProfile } from '../profiles/index.js';
 import { getTemplates, type Template } from '../templates/index.js';
 
@@ -112,7 +112,7 @@ interface ProjectContext {
 async function getProjectContext(rootPath: string): Promise<ProjectContext> {
   // Try to get project name from package.json
   const packageJsonPath = path.join(rootPath, 'package.json');
-  const packageJsonContent = await readFile(packageJsonPath);
+  const packageJsonContent = await fsInternal.readFile(packageJsonPath);
 
   let projectName = path.basename(rootPath);
 
@@ -138,3 +138,10 @@ function substituteVariables(content: string, context: ProjectContext): string {
     .replace(/\{\{REPO_NAME\}\}/g, context.repoName)
     .replace(/\{\{YEAR\}\}/g, context.year);
 }
+
+export const internal = {
+  getProjectContext,
+  substituteVariables,
+  isValidLevel,
+  levelValue,
+};
