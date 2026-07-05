@@ -71,25 +71,29 @@ export async function executeGitHubWorkflowEvent(
     };
   }
 
-  const matchingWorkflows: string[] = [];
   const errors: string[] = [];
 
-  for (const workflowPath of workflowFiles) {
-    const content = await readFileCached(workflowPath, context.file_cache);
-    if (!content) continue;
+  const results = await Promise.all(
+    workflowFiles.map(async (workflowPath) => {
+      const content = await readFileCached(workflowPath, context.file_cache);
+      if (!content) return null;
 
-    try {
-      const parsed = yaml.load(content, { schema: yaml.JSON_SCHEMA });
-      if (!isWorkflowConfig(parsed) || !parsed.on) continue;
+      try {
+        const parsed = yaml.load(content, { schema: yaml.JSON_SCHEMA });
+        if (!isWorkflowConfig(parsed) || !parsed.on) return null;
 
-      const hasEvent = checkForEvent(parsed.on, check.event, check.branches);
-      if (hasEvent) {
-        matchingWorkflows.push(relativePath(workflowPath, context.root_path));
+        const hasEvent = checkForEvent(parsed.on, check.event, check.branches);
+        if (hasEvent) {
+          return relativePath(workflowPath, context.root_path);
+        }
+      } catch {
+        errors.push(`Failed to parse ${path.basename(workflowPath)}`);
       }
-    } catch {
-      errors.push(`Failed to parse ${path.basename(workflowPath)}`);
-    }
-  }
+      return null;
+    })
+  );
+
+  const matchingWorkflows = results.filter((r): r is string => r !== null);
 
   if (matchingWorkflows.length > 0) {
     return {

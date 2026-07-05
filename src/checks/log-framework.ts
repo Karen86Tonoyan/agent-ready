@@ -81,28 +81,31 @@ export async function executeLogFrameworkDetect(
     // Limit search to avoid scanning too many files
     const filesToCheck = files.slice(0, 100);
 
-    for (const filePath of filesToCheck) {
-      const content = await readFileCached(filePath, context.file_cache);
-      if (!content) continue;
+    const results = await Promise.all(
+      filesToCheck.map(async (filePath) => {
+        const content = await readFileCached(filePath, context.file_cache);
+        if (!content) return null;
 
-      for (const framework of check.frameworks) {
-        const patterns = FRAMEWORK_PATTERNS[framework];
-        if (!patterns) continue;
+        for (const framework of check.frameworks) {
+          const patterns = FRAMEWORK_PATTERNS[framework];
+          if (!patterns) continue;
 
-        for (const pattern of patterns) {
-          if (pattern.test(content)) {
-            foundFrameworks.push({
-              framework,
-              source: relativePath(filePath, context.root_path),
-            });
-            break;
+          for (const pattern of patterns) {
+            if (pattern.test(content)) {
+              return {
+                framework,
+                source: relativePath(filePath, context.root_path),
+              };
+            }
           }
         }
-      }
+        return null;
+      })
+    );
 
-      // Early exit if we found something
-      if (foundFrameworks.length > 0) {
-        break;
+    for (const res of results) {
+      if (res) {
+        foundFrameworks.push(res);
       }
     }
 
