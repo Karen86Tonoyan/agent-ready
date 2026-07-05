@@ -150,14 +150,18 @@ export interface DependencyDetectCheck extends BaseCheckConfig {
   config_files?: string[]; // Config files that indicate usage (e.g., 'otel.config.js')
 }
 
-// git_freshness check (v0.0.3) - documentation freshness via git history
+/**
+ * git_freshness check configuration
+ */
 export interface GitFreshnessCheck extends BaseCheckConfig {
   type: 'git_freshness';
   path: string; // File or directory to check
   max_days: number; // Maximum days since last modification
 }
 
-// command_exists check (v0.0.3) - VCS CLI tools detection
+/**
+ * command_exists check configuration
+ */
 export interface CommandExistsCheck extends BaseCheckConfig {
   type: 'command_exists';
   commands: string[]; // Commands to check (e.g., ['gh', 'git-lfs'])
