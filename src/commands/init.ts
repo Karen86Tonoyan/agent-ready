@@ -103,7 +103,7 @@ function levelValue(level: Level): number {
   return parseInt(level.substring(1), 10);
 }
 
-interface ProjectContext {
+export interface ProjectContext {
   projectName: string;
   repoName: string;
   year: string;
@@ -138,3 +138,10 @@ function substituteVariables(content: string, context: ProjectContext): string {
     .replace(/\{\{REPO_NAME\}\}/g, context.repoName)
     .replace(/\{\{YEAR\}\}/g, context.year);
 }
+
+/**
+ * Internal functions for testing
+ */
+export const internal = {
+  substituteVariables,
+};
